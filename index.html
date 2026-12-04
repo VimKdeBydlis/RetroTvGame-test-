@@ -30,7 +30,7 @@ button:focus{outline:4px solid #ffd66c}
 <body>
 <main>
 <h1>★ RETRO TV TEST</h1>
-<p class="info">LG webOS: šipky = pohyb, OK = zamávání. Pokud šipky nefungují, kliknutí kurzorem přesune postavičku.</p>
+<p class="info">LG webOS: cílem jsou kroky po jednom políčku. Kliknutí do plochy již postavičku neteleportuje.</p>
 <div class="stats">
 <div class="stat"><b id="fps">—</b><small>FPS / poslední 2 sekundy</small></div>
 <div class="stat"><b id="keys">0</b><small>Zachycené stisky</small></div>
@@ -39,7 +39,7 @@ button:focus{outline:4px solid #ffd66c}
 </div>
 <canvas id="game" width="640" height="360" tabindex="0"></canvas>
 <p id="message" class="msg">Zkus šipky na ovladači LG. Pokud reaguje jen kurzor, zapni řízení kurzorem.</p>
-<p class="info" id="pointerHelp">Novinka: experimentální režim převádí pohyb TV kurzoru na pohyb postavičky. Středové OK použij pro kliknutí na herní plochu.</p>
+<p class="info" id="pointerHelp">Zapni řízení kurzorem a poté zkus fyzické šipky. Pozor: běžný prohlížeč nemusí tyto pohyby předávat.</p>
 <div class="buttons">
 <button id="focus" type="button">Aktivovat hru</button>
 <button id="cursorMode" type="button">▶ Zapnout řízení kurzorem</button>
@@ -52,7 +52,7 @@ button:focus{outline:4px solid #ffd66c}
 </div>
 <p class="info">Poslední klávesa: <strong id="last">žádná</strong></p>
 <p class="msg" id="diagnostic">DIAGNOSTIKA: čekám na vstup. Zkus šipku doprava na ovladači, potom klikni doprostřed herní plochy a zkus znovu.</p>
-<p class="muted" id="focusinfo">Zaměření stránky: zjišťuji…</p>
+<p class="muted" id="focusinfo">Zaměření stránky: zjišťuji…</p><p class="info" id="cursorstats">Pohyby kurzoru: 0 | Kroky z kurzoru: 0</p>
 <p class="info">Počty: <span id="counts">←0 · ↑0 · →0 · ↓0 · OK0</span></p>
 <p class="muted">Tlačítka níže jsou jen záložní test dotykem/myší. Jejich fungování nepotvrzuje podporu TV ovladače.</p>
 <div class="buttons"><button data-key="37">←</button><button data-key="38">↑</button><button data-key="39">→</button><button data-key="40">↓</button><button data-key="13">OK</button></div>
@@ -65,7 +65,7 @@ var cv=document.getElementById("game"),c=cv.getContext("2d");
 var $=function(id){return document.getElementById(id);};
 var pl={x:2,y:2},st={x:7,y:3},score=0,strokes=0,stress=false,lag=0,frames=[],last=0,paint=0,wave=0;
 var counts={37:0,38:0,39:0,40:0,13:0},labels={37:"←",38:"↑",39:"→",40:"↓",13:"OK"};
-var cursorMode=false, lastPointer=null, accumX=0, accumY=0, lastPointerMove=0, pointerCount=0;
+var cursorMode=false, lastPointer=null, accumX=0, accumY=0, lastPointerMove=0, pointerCount=0, pointerSteps=0;
 function nextStar(){var tries=0;do {st.x=Math.floor(Math.random()*10);st.y=Math.floor(Math.random()*5);tries++;}while(st.x===pl.x&&st.y===pl.y&&tries<100);}
 function update(){
 $("keys").textContent=strokes;$("score").textContent=score;
@@ -89,24 +89,16 @@ if(!k){k={"ArrowLeft":37,"ArrowUp":38,"ArrowRight":39,"ArrowDown":40,"Enter":13}
 $("diagnostic").textContent="KLÁVESNICE: "+(e.key||"neznámá")+" | kód "+k+" | zaměřeno: "+((document.activeElement&&document.activeElement.id)||document.activeElement.tagName);
 if(labels[k]){if(e.preventDefault)e.preventDefault();move(k,"klávesnice/TV");}
 },true);
-cv.addEventListener("click",function(e){
-cv.focus();$("message").textContent="Herní plocha aktivní. Zkus šipky!";
-if(cursorMode){
-move(13,"kliknutí TV kurzorem");
-$("diagnostic").textContent="OK/KLIK: kliknutí na hrací plochu funguje.";
-return;
-}
-var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*640/r.width,my=(e.clientY-r.top)*360/r.height;
-if(my>=66&&my<331&&mx>=44&&mx<594){
-pl.x=Math.max(0,Math.min(9,Math.floor((mx-44)/55)));
-pl.y=Math.max(0,Math.min(4,Math.floor((my-66)/53)));
-if(pl.x===st.x&&pl.y===st.y){score++;nextStar();update();}
-$("diagnostic").textContent="MYŠ/KURZOR: kliknutí na herní pole; šipky zkus bez pohybu ovladačem.";
-}
+cv.addEventListener("click",function(){
+cv.focus();
+$("message").textContent="Herní plocha má zaměření. Kliknutím se hráč už nepřesouvá.";
+$("diagnostic").textContent="OK/KLIK: přijato kliknutí na herní plochu, nikoli stisk směrové šipky.";
+if(cursorMode)move(13,"kliknutí TV kurzorem");
 });
 var lastMouseReport=0;
 document.addEventListener("mousemove",function(e){
 pointerCount++;
+$("cursorstats").textContent="Pohyby kurzoru: "+pointerCount+" | Kroky z kurzoru: "+pointerSteps;
 var now=Date.now();
 if(now-lastMouseReport>=600){
 lastMouseReport=now;
@@ -123,13 +115,15 @@ if(now-lastPointerMove<115)return;
 if(Math.max(Math.abs(accumX),Math.abs(accumY))<13)return;
 var k=Math.abs(accumX)>Math.abs(accumY)?(accumX>0?39:37):(accumY>0?40:38);
 accumX=accumY=0;lastPointerMove=now;
+pointerSteps++;
 move(k,"virtuální kurzor");
+$("cursorstats").textContent="Pohyby kurzoru: "+pointerCount+" | Kroky z kurzoru: "+pointerSteps;
 },true);
 $("cursorMode").onclick=function(){
 cursorMode=!cursorMode;lastPointer=null;accumX=accumY=0;
 this.textContent=cursorMode?"■ Vypnout řízení kurzorem":"▶ Zapnout řízení kurzorem";
 $("pointerHelp").textContent=cursorMode?
-"ŘÍZENÍ KURZOREM ZAPNUTO: pohybuj šipkami na TV ovladači; měl by se současně hýbat kurzor i postavička. OK na herní ploše zamává. Na kraji obrazovky se kurzor může zastavit.":
+"ŘÍZENÍ KURZOREM ZAPNUTO: zmáčkni fyzickou šipku doprava. Když TV předává pohyb myši, hráč udělá jednotlivé kroky. Na okraji obrazovky může přestat reagovat.":
 "ŘÍZENÍ KURZOREM VYPNUTO. Zkus běžné šipky.";
 $("diagnostic").textContent=cursorMode?"Čekám na pohyb kurzoru: "+pointerCount+" zaznamenaných událostí.":"Režim kurzoru vypnut.";
 };
