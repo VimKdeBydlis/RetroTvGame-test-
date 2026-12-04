@@ -30,7 +30,7 @@ button:focus{outline:4px solid #ffd66c}
 <body>
 <main>
 <h1>★ RETRO TV TEST</h1>
-<p class="info">LG webOS: šipky = pohyb, OK = zamávání. Sbírej hvězdy bez časového limitu.</p>
+<p class="info">LG webOS: šipky = pohyb, OK = zamávání. Pokud šipky nefungují, kliknutí kurzorem přesune postavičku.</p>
 <div class="stats">
 <div class="stat"><b id="fps">—</b><small>FPS / poslední 2 sekundy</small></div>
 <div class="stat"><b id="keys">0</b><small>Zachycené stisky</small></div>
@@ -49,6 +49,8 @@ button:focus{outline:4px solid #ffd66c}
 <div class="key" id="k39">→ VPRAVO</div><div class="key" id="k40">↓ DOLŮ</div><div class="key" id="k13">OK</div>
 </div>
 <p class="info">Poslední klávesa: <strong id="last">žádná</strong></p>
+<p class="msg" id="diagnostic">DIAGNOSTIKA: čekám na vstup. Zkus šipku doprava na ovladači, potom klikni doprostřed herní plochy a zkus znovu.</p>
+<p class="muted" id="focusinfo">Zaměření stránky: zjišťuji…</p>
 <p class="info">Počty: <span id="counts">←0 · ↑0 · →0 · ↓0 · OK0</span></p>
 <p class="muted">Tlačítka níže jsou jen záložní test dotykem/myší. Jejich fungování nepotvrzuje podporu TV ovladače.</p>
 <div class="buttons"><button data-key="37">←</button><button data-key="38">↑</button><button data-key="39">→</button><button data-key="40">↓</button><button data-key="13">OK</button></div>
@@ -81,10 +83,29 @@ update();
 window.addEventListener("keydown",function(e){
 var k=e.keyCode||e.which||0;
 if(!k){k={"ArrowLeft":37,"ArrowUp":38,"ArrowRight":39,"ArrowDown":40,"Enter":13}[e.key]||0;}
+$("diagnostic").textContent="KLÁVESNICE: "+(e.key||"neznámá")+" | kód "+k+" | zaměřeno: "+((document.activeElement&&document.activeElement.id)||document.activeElement.tagName);
 if(labels[k]){if(e.preventDefault)e.preventDefault();move(k,"klávesnice/TV");}
 },true);
-cv.addEventListener("click",function(){cv.focus();$("message").textContent="Herní plocha aktivní. Zkus šipky!";});
-$("focus").onclick=function(){cv.focus();$("message").textContent="Herní plocha aktivní. Zkus šipky na TV ovladači.";};
+cv.addEventListener("click",function(e){
+cv.focus();$("message").textContent="Herní plocha aktivní. Zkus šipky!";
+var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*640/r.width,my=(e.clientY-r.top)*360/r.height;
+if(my>=66&&my<331&&mx>=44&&mx<594){
+pl.x=Math.max(0,Math.min(9,Math.floor((mx-44)/55)));
+pl.y=Math.max(0,Math.min(4,Math.floor((my-66)/53)));
+if(pl.x===st.x&&pl.y===st.y){score++;nextStar();update();}
+$("diagnostic").textContent="MYŠ/KURZOR: kliknutí na herní pole; šipky zkus bez pohybu ovladačem.";
+}
+});
+var lastMouseReport=0;
+document.addEventListener("mousemove",function(){
+var now=Date.now();if(now-lastMouseReport<700)return;lastMouseReport=now;
+$("diagnostic").textContent="KURZOR: stránka přijímá pohyb myši, nikoli nutně šipky ovladače.";
+},true);
+document.addEventListener("focusin",function(){
+$("focusinfo").textContent="Aktivní prvek: "+((document.activeElement&&document.activeElement.id)||document.activeElement.tagName);
+},true);
+$("focusinfo").textContent="Aktivní prvek: "+((document.activeElement&&document.activeElement.id)||document.activeElement.tagName);
+$("focus").onclick=function(){cv.focus();$("message").textContent="Herní plocha aktivní. Nyní nehýbej ovladačem a zkus šipku doprava.";};
 $("stress").onclick=function(){stress=!stress;this.textContent=stress?"Vypnout zátěž":"Zapnout zátěž";};
 $("reset").onclick=function(){pl={x:2,y:2};score=0;strokes=0;lag=0;last=0;frames=[];counts={37:0,38:0,39:0,40:0,13:0};nextStar();update();$("fps").textContent="—";$("lag").textContent="0";};
 var buttons=document.querySelectorAll("[data-key]");
