@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RETRO TV TEST – LG webOS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#102832;color:#f4f4e9;font-family:Arial,sans-serif}
+main{max-width:1120px;margin:auto}
+h1{margin:0 0 7px;font-size:32px}
+p{line-height:1.4;margin:8px 0}
+.info{color:#c3dad5}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.stat{background:#1c4149;border:1px solid #639992;border-radius:10px;padding:8px 14px;min-width:140px;flex:1}
+.stat b{display:block;font-size:27px}.stat small{font-size:13px}
+canvas{display:block;width:100%;height:auto;background:#173645;border:3px solid #79bfb1;border-radius:8px}
+canvas:focus{outline:4px solid #ffd66c}
+.buttons{margin:12px 0;display:flex;flex-wrap:wrap;gap:10px}
+button{color:white;background:#235563;border:2px solid #a1cfc7;padding:12px 16px;font-size:18px;border-radius:8px;cursor:pointer}
+button:focus{outline:4px solid #ffd66c}
+.msg{background:#25444c;padding:12px;border-radius:9px;font-size:18px}
+.keys{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.key{border:2px solid #658e90;background:#23404a;border-radius:8px;padding:10px;min-width:80px;text-align:center}
+.key.hit{background:#9e7b37;border-color:#ffe69a}
+.muted{font-size:14px;color:#c3dad5}
+@media(max-width:600px){body{padding:8px}h1{font-size:25px}.stat{min-width:100px;padding:6px}.stat b{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<h1>★ RETRO TV TEST</h1>
+<p class="info">LG webOS: šipky = pohyb, OK = zamávání. Sbírej hvězdy bez časového limitu.</p>
+<div class="stats">
+<div class="stat"><b id="fps">—</b><small>FPS / poslední 2 sekundy</small></div>
+<div class="stat"><b id="keys">0</b><small>Zachycené stisky</small></div>
+<div class="stat"><b id="score">0</b><small>Nasbírané hvězdy</small></div>
+<div class="stat"><b id="lag">0</b><small>Snímky nad 50 ms</small></div>
+</div>
+<canvas id="game" width="640" height="360" tabindex="0"></canvas>
+<p id="message" class="msg">Zkus šipky na ovladači LG. Pokud nereagují, klikni na herní plochu nebo zvol „Aktivovat hru“.</p>
+<div class="buttons">
+<button id="focus" type="button">Aktivovat hru</button>
+<button id="stress" type="button">Zapnout zátěž</button>
+<button id="reset" type="button">Vynulovat měření</button>
+</div>
+<div class="keys">
+<div class="key" id="k37">← VLEVO</div><div class="key" id="k38">↑ NAHORU</div>
+<div class="key" id="k39">→ VPRAVO</div><div class="key" id="k40">↓ DOLŮ</div><div class="key" id="k13">OK</div>
+</div>
+<p class="info">Poslední klávesa: <strong id="last">žádná</strong></p>
+<p class="info">Počty: <span id="counts">←0 · ↑0 · →0 · ↓0 · OK0</span></p>
+<p class="muted">Tlačítka níže jsou jen záložní test dotykem/myší. Jejich fungování nepotvrzuje podporu TV ovladače.</p>
+<div class="buttons"><button data-key="37">←</button><button data-key="38">↑</button><button data-key="39">→</button><button data-key="40">↓</button><button data-key="13">OK</button></div>
+<p class="muted">FPS je měření plynulosti vykreslování, nikoliv přesné odezvy dálkového ovladače. Ve zátěžovém režimu se vykresluje dalších 250 tvarů. Hra neodesílá žádná data.</p>
+</main>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("game"),c=cv.getContext("2d");
+var $=function(id){return document.getElementById(id);};
+var pl={x:2,y:2},st={x:7,y:3},score=0,strokes=0,stress=false,lag=0,frames=[],last=0,paint=0,wave=0;
+var counts={37:0,38:0,39:0,40:0,13:0},labels={37:"←",38:"↑",39:"→",40:"↓",13:"OK"};
+function nextStar(){var tries=0;do {st.x=Math.floor(Math.random()*10);st.y=Math.floor(Math.random()*5);tries++;}while(st.x===pl.x&&st.y===pl.y&&tries<100);}
+function update(){
+$("keys").textContent=strokes;$("score").textContent=score;
+$("counts").textContent="← "+counts[37]+" · ↑ "+counts[38]+" · → "+counts[39]+" · ↓ "+counts[40]+" · OK "+counts[13];
+}
+function move(k,source){
+if(!labels[k])return;
+counts[k]++;strokes++;$("last").textContent=labels[k]+" (kód "+k+", "+source+")";
+var el=$("k"+k);el.className="key hit";window.setTimeout(function(){el.className="key";},220);
+if(k===37)pl.x=Math.max(0,pl.x-1);
+if(k===39)pl.x=Math.min(9,pl.x+1);
+if(k===38)pl.y=Math.max(0,pl.y-1);
+if(k===40)pl.y=Math.min(4,pl.y+1);
+if(k===13)wave=(window.performance?performance.now():Date.now())+750;
+if(pl.x===st.x&&pl.y===st.y){score++;nextStar();$("message").textContent="Paráda, hvězdička sebrána!";}else{$("message").textContent="Přijato: "+labels[k]+" ("+source+").";}
+update();
+}
+window.addEventListener("keydown",function(e){
+var k=e.keyCode||e.which||0;
+if(!k){k={"ArrowLeft":37,"ArrowUp":38,"ArrowRight":39,"ArrowDown":40,"Enter":13}[e.key]||0;}
+if(labels[k]){if(e.preventDefault)e.preventDefault();move(k,"klávesnice/TV");}
+},true);
+cv.addEventListener("click",function(){cv.focus();$("message").textContent="Herní plocha aktivní. Zkus šipky!";});
+$("focus").onclick=function(){cv.focus();$("message").textContent="Herní plocha aktivní. Zkus šipky na TV ovladači.";};
+$("stress").onclick=function(){stress=!stress;this.textContent=stress?"Vypnout zátěž":"Zapnout zátěž";};
+$("reset").onclick=function(){pl={x:2,y:2};score=0;strokes=0;lag=0;last=0;frames=[];counts={37:0,38:0,39:0,40:0,13:0};nextStar();update();$("fps").textContent="—";$("lag").textContent="0";};
+var buttons=document.querySelectorAll("[data-key]");
+for(var b=0;b<buttons.length;b++)buttons[b].onclick=function(){move(Number(this.getAttribute("data-key")),"dotyk/myš");cv.focus();};
+function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
+function star(x,y,t){
+c.save();c.translate(x,y+Math.sin(t/350)*2);
+c.beginPath();for(var a=0;a<10;a++){var r=a%2?10:21,angle=a*Math.PI/5-Math.PI/2;if(!a)c.moveTo(r*Math.cos(angle),r*Math.sin(angle));else c.lineTo(r*Math.cos(angle),r*Math.sin(angle));}
+c.closePath();c.fillStyle="#ffe080";c.fill();c.restore();
+}
+function draw(t){
+box(0,0,640,360,"#153442");box(0,0,640,57,"#205367");
+c.fillStyle="#f8f2d9";c.font="bold 20px Arial";c.fillText("HVĚZDNÁ LOUKA",24,36);
+c.font="14px Arial";c.fillText("Každý krok je úspěch",431,34);
+for(var y=0;y<5;y++)for(var x=0;x<10;x++)box(44+x*55,66+y*53,49,47,(x+y)%2?"#316666":"#35706c");
+star(68+st.x*55,89+st.y*53,t);
+var x=68+pl.x*55,y=89+pl.y*53;
+box(x-17,y-14,34,32,"#eda961");box(x-13,y-23,26,15,"#ffdbab");
+box(x-9,y-18,5,5,"#173e43");box(x+6,y-18,5,5,"#173e43");
+box(x-13,y+18,11,7,"#6493c5");box(x+3,y+18,11,7,"#6493c5");
+if(t<wave){box(x+17,y-6,9,7,"#ffe7c2");c.font="bold 16px Arial";c.fillStyle="#fff";c.fillText("Ahoj!",x+20,y-25);}
+if(stress){for(var i=0;i<250;i++){var xx=(i*37+Math.sin(t/560+i)*24+640)%640,yy=66+((i*67+Math.cos(t/420+i)*15+600)%279);box(xx,yy,4+(i%5),4+(i%5),i%3?"#83b9aa":"#b3d5c4");}}
+}
+function tick(t){
+if(last){var dt=t-last;if(dt>0&&dt<2000){frames.push({t:t,dt:dt});if(dt>50)lag++;}while(frames.length&&frames[0].t<t-2000)frames.shift();}
+last=t;draw(t);
+if(t-paint>700){var sum=0;for(var i=0;i<frames.length;i++)sum+=frames[i].dt;$("fps").textContent=sum?(1000*frames.length/sum).toFixed(1):"—";$("lag").textContent=lag;paint=t;}
+window.requestAnimationFrame(tick);
+}
+update();window.requestAnimationFrame(tick);
+})();
+</script>
+</body></html>
